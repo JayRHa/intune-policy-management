@@ -26,6 +26,12 @@ class PolicyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await _fetch_policy_type("macosShellScript", POLICY_ENDPOINTS["macosShellScript"]), [])
             self.assertIn("403", str(log.call_args_list))
 
+    def test_auth_failures_keep_provider_details_private(self):
+        with patch.object(auth, "_get_app", side_effect=RuntimeError("internal detail")):
+            result = auth.check_auth()
+            self.assertFalse(result["authenticated"])
+            self.assertNotIn("internal detail", result["error"])
+
     def test_platform_precedence(self):
         self.assertEqual(_extract_platform({"platform":"macOS","@odata.type":"appleEnrollment"}), "macOS")
         self.assertEqual(_extract_platform({"@odata.type":"androidManagedAppProtection"}), "Android")

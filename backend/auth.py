@@ -104,5 +104,5 @@ def check_auth() -> dict:
             "authenticated": False,
             "error": "Not authenticated. Click 'Sign in' to connect.",
         }
-    except Exception as e:
-        return {"authenticated": False, "error": str(e)}
+    except Exception:
+        return {"authenticated": False, "error": "Could not read the sign-in cache. Sign in again."}

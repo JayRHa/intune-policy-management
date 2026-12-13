@@ -45,8 +45,8 @@ async def auth_login():
         token = await asyncio.to_thread(get_graph_token)
         await graph_client.close()
         return {"status": "authenticated"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Request failed. Verify sign-in and Graph permissions.")
 
 
 @app.post("/api/auth/logout")
@@ -55,8 +55,8 @@ async def auth_logout():
         logout()
         await graph_client.close()
         return {"status": "logged_out"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Request failed. Verify sign-in and Graph permissions.")
 
 
 @app.get("/api/policies")
@@ -64,8 +64,8 @@ async def get_policies():
     try:
         policies = await fetch_all_policies()
         return {"policies": [p.model_dump() for p in policies]}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Request failed. Verify sign-in and Graph permissions.")
 
 
 @app.get("/api/policies/{policy_type}/{policy_id}")
@@ -75,8 +75,8 @@ async def get_policy_details_endpoint(policy_type: str, policy_id: str):
     try:
         details = await fetch_policy_details(policy_type, policy_id)
         return details
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Request failed. Verify sign-in and Graph permissions.")
 
 
 class SingleGenerateRequest(BaseModel):
@@ -111,8 +111,8 @@ async def generate_single(request: SingleGenerateRequest):
             policy_type=request.policy_type,
             generated_description=description,
         ).model_dump()
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Request failed. Verify sign-in and Graph permissions.")
 
 
 class UpdateDescriptionRequest(BaseModel):
@@ -141,11 +141,11 @@ async def update_descriptions(request: BulkUpdateRequest):
                 "policy_type": update.policy_type,
                 "status": "updated",
             })
-        except Exception as e:
+        except Exception:
             errors.append({
                 "policy_id": update.policy_id,
                 "policy_type": update.policy_type,
-                "error": str(e),
+                "error": "Could not process this policy. Verify permissions and the policy type.",
             })
 
     return {"results": results, "errors": errors}
@@ -168,8 +168,8 @@ async def analyze_conflicts_endpoint(include_unique: bool = False):
     try:
         conflicts = await analyze_conflicts(include_unique=include_unique)
         return {"conflicts": conflicts, "total": len(conflicts)}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Request failed. Verify sign-in and Graph permissions.")
 
 
 @app.get("/api/policy-types")
