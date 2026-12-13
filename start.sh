@@ -1,42 +1,18 @@
-#!/bin/bash
-# Start Intune Policy Description Generator
-
-# Backend port. Override with: BACKEND_PORT=8099 ./start.sh
-# frontend/vite.config.ts reads the same variable for its /api proxy target,
-# so both servers always agree on the port.
-BACKEND_PORT="${BACKEND_PORT:-8000}"
-export BACKEND_PORT
-
-echo "Starting Intune Policy Description Generator..."
-echo ""
-
-# Check az login
-if ! az account show &>/dev/null; then
-    echo "ERROR: Not logged in to Azure. Run 'az login' first."
-    exit 1
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export BACKEND_PORT="${BACKEND_PORT:-8000}"
+if ! [[ "$BACKEND_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( BACKEND_PORT > 65535 )); then
+  echo 'BACKEND_PORT must be between 1 and 65535.' >&2
+  exit 1
 fi
-echo "Azure CLI: Authenticated"
-
-# Start backend
-echo "Starting backend..."
-cd backend
-source venv/bin/activate
-uvicorn main:app --reload --port "$BACKEND_PORT" &
-BACKEND_PID=$!
-cd ..
-
-# Start frontend
-echo "Starting frontend..."
+if [[ ! -x backend/venv/bin/uvicorn || ! -d frontend/node_modules ]]; then
+  echo 'Install backend/requirements.txt in backend/venv and run npm ci in frontend first.' >&2
+  exit 1
+fi
+(cd backend && exec venv/bin/uvicorn main:app --host 127.0.0.1 --reload --port "$BACKEND_PORT") &
+backend=$!
+trap 'kill "$backend" 2>/dev/null || true' EXIT
+echo "Backend at http://127.0.0.1:$BACKEND_PORT"
 cd frontend
-npm run dev &
-FRONTEND_PID=$!
-cd ..
-
-echo ""
-echo "Backend running at http://localhost:$BACKEND_PORT"
-echo "Frontend running at http://localhost:5173"
-echo ""
-echo "Press Ctrl+C to stop both servers"
-
-trap "kill $BACKEND_PID $FRONTEND_PID 2>/dev/null; exit" INT TERM
-wait
+npm run dev -- --host 127.0.0.1

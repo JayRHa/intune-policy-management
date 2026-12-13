@@ -1,8 +1,9 @@
+import os
 from pathlib import Path
 
 import msal
 
-# Well-known Microsoft Graph PowerShell app - pre-consented for Graph APIs
+# Microsoft Graph PowerShell public client. Consent depends on tenant policy.
 CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e"
 SCOPES = [
     "DeviceManagementConfiguration.Read.All",
@@ -30,7 +31,11 @@ def _load_cache():
 
 def _save_cache():
     if _token_cache.has_state_changed:
-        TOKEN_CACHE_FILE.write_text(_token_cache.serialize())
+        with open(TOKEN_CACHE_FILE, "a", encoding="utf-8", opener=lambda path, flags: os.open(path, flags, 0o600)) as cache:
+            if os.name == "posix":
+                os.fchmod(cache.fileno(), 0o600)
+            cache.truncate(0)
+            cache.write(_token_cache.serialize())
 
 
 def _get_app() -> msal.PublicClientApplication:

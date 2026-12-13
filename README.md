@@ -35,9 +35,7 @@ Many Intune policies have no or inadequate descriptions, and settings are often 
 
 ### System
 
-- **Python 3.11 - 3.13** (Python 3.14 is currently not supported due to pydantic-core build issues)
-- **Node.js 18+** with npm
-- **Azure CLI** (`az`) installed and available in PATH
+- **Python 3.12** and **Node.js 24** with npm
 - **Web browser** for interactive Microsoft login
 
 ### Azure
@@ -50,7 +48,7 @@ Many Intune policies have no or inadequate descriptions, and settings are often 
 
 ### Permissions
 
-The application uses the Microsoft Graph PowerShell app registration (Client ID: `14d82eec-204b-4c2f-b7e8-296a70dab67e`), which is pre-consented for Graph APIs. The following scopes are requested:
+The application uses the Microsoft Graph PowerShell app registration (Client ID: `14d82eec-204b-4c2f-b7e8-296a70dab67e`). The following scopes are requested:
 
 | Scope | Purpose |
 |---|---|
@@ -73,7 +71,7 @@ git clone https://github.com/JayRHa/intune-policy-management.git
 cd intune-policy-management
 ```
 
-Entry points: [`start.sh`](start.sh).
+Follow [Installation](#installation), then run [`./start.sh`](start.sh) from the project root. Both servers listen on loopback. Set `BACKEND_PORT=8099` if port 8000 is in use.
 
 ## Table of Contents
 
@@ -177,8 +175,8 @@ cd intune-policy-management
 ```bash
 cd backend
 
-# Create virtual environment (Python 3.13 recommended)
-python3.13 -m venv venv
+# Create virtual environment (Python 3.12)
+python3.12 -m venv venv
 source venv/bin/activate   # macOS/Linux
 # venv\Scripts\activate    # Windows
 
@@ -186,24 +184,13 @@ source venv/bin/activate   # macOS/Linux
 pip install -r requirements.txt
 ```
 
-**requirements.txt includes:**
-
-| Package | Version | Purpose |
-|---|---|---|
-| fastapi | 0.136.1 | Web framework |
-| uvicorn | 0.34.0 | ASGI server |
-| httpx | 0.28.1 | Async HTTP client for Graph API |
-| openai | 1.58.1 | Azure OpenAI SDK |
-| pydantic | 2.10.4 | Data validation |
-| pydantic-settings | 2.7.1 | Environment-based settings |
-| python-dotenv | 1.2.2 | Load .env files |
-| msal | 1.39.0 | Microsoft Graph interactive sign-in |
+See [backend requirements](backend/requirements.txt) for the exact versions. Run `python -m unittest -v test_offline` in the backend directory to test policy loading without an account.
 
 ### 3. Set up the frontend
 
 ```bash
-cd frontend
-npm install
+cd ../frontend
+npm ci
 ```
 
 ## Configuration
@@ -280,25 +267,19 @@ chmod +x start.sh
 
 | Service | URL |
 |---|---|
-| Frontend | http://localhost:5173 |
-| Backend API | http://localhost:8000 |
-| API Docs (Swagger) | http://localhost:8000/docs |
+| Frontend | http://127.0.0.1:5173 |
+| Backend API | http://127.0.0.1:8000 |
+| API Docs (Swagger) | http://127.0.0.1:8000/docs |
 
 ## Usage
 
-### Step 1: Azure CLI Login
+### Step 1: Check the local application
 
-Before starting the application, sign in with Azure CLI:
-
-```bash
-az login
-```
-
-The tenant is automatically detected from `az account show`.
+Start both servers. Open the Vite URL shown in your terminal. The browser sign-in uses MSAL. Azure CLI is optional. Before connecting to a tenant, review the scopes above, including the write permission used for description updates. Only use approved policy data with Azure OpenAI.
 
 ### Step 2: Microsoft Graph Login
 
-Open http://localhost:5173 in your browser. You will see the login screen.
+Open http://127.0.0.1:5173 in your browser. You will see the login screen.
 
 ![Login Screen](assets/screenshot_01_login.png)
 
@@ -400,7 +381,7 @@ Click **"Start Analysis"** to begin. The analyzer fetches detailed settings from
 
 ## API Reference
 
-All endpoints are available at `http://localhost:8000/api/`. Interactive documentation at `http://localhost:8000/docs`.
+All endpoints are available at `http://127.0.0.1:8000/api/`. Interactive documentation at `http://127.0.0.1:8000/docs`.
 
 ### Authentication
 
@@ -605,7 +586,7 @@ IntunePolicyManagement/
 - Token is stored in a local file cache (`.token_cache.json`)
 - `check_auth()` only checks the local cache (fast, no network calls)
 - `get_graph_token()` tries silent login first, then interactive browser login
-- Tenant ID is detected via `az account show` and cached
+- The active MSAL account provides the tenant ID. Sign out to switch accounts.
 
 #### `backend/graph_client.py`
 - Singleton `GraphClient` with connection pooling via `httpx.AsyncClient`
@@ -689,13 +670,6 @@ This issue has already been resolved. The tool uses `max_completion_tokens` inst
 ### PATCH errors for Device Configurations
 
 Device Configuration policies require `@odata.type` in the PATCH body. The tool automatically reads this value from the existing policy. If the error persists, the policy may be read-only.
-
-### Python 3.14 build errors
-
-`pydantic-core` cannot be compiled under Python 3.14. Use Python 3.11 - 3.13:
-```bash
-python3.13 -m venv venv
-```
 
 ### White screen / React errors
 
